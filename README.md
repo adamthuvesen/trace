@@ -124,7 +124,7 @@ Reindexing publishes a complete immutable generation and swaps `CURRENT` atomica
 Running readers notice the generation on a later request.
 Searches retain one generation per collection through ranking and neighbor lookup.
 `get-document` reads the current source file, so it can contain newer text.
-See [index compatibility](docs/architecture.md#index-compatibility) for the v6 to v7 migration and build recipe rules.
+See [index compatibility](docs/architecture.md#index-compatibility) for schema migration and build recipe rules.
 
 ## Development and evaluation
 

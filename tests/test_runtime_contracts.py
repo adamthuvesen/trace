@@ -178,6 +178,17 @@ def test_v6_is_readable_and_query_compatible_but_requires_full_rebuild(tmp_path)
     assert not metadata_matches_settings(decoded, config)
 
 
+def test_v7_generation_stays_searchable_until_the_next_reindex_rebuilds_it(indexed):
+    path = indexed.index_root / read_current(indexed.index_root) / "index_metadata.json"
+    raw = json.loads(path.read_text())
+    raw["version"] = 7
+    path.write_text(json.dumps(raw))
+    loaded = load_snapshot(indexed.index_root)
+    assert loaded is not None and loaded.metadata is not None
+    assert metadata_query_compatible(loaded.metadata, indexed.config, indexed.backend)
+    assert not metadata_matches_settings(loaded.metadata, indexed.config, indexed.backend)
+
+
 @pytest.mark.parametrize(
     "change",
     [
@@ -186,7 +197,7 @@ def test_v6_is_readable_and_query_compatible_but_requires_full_rebuild(tmp_path)
         lambda raw: raw["source_files"].append("bad"),
     ],
 )
-def test_malformed_v7_metadata_is_corruption(indexed, change):
+def test_malformed_current_metadata_is_corruption(indexed, change):
     path = indexed.index_root / read_current(indexed.index_root) / "index_metadata.json"
     raw = json.loads(path.read_text())
     assert raw["version"] == INDEX_METADATA_VERSION

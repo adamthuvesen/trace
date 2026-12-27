@@ -86,17 +86,18 @@ Readability, query compatibility, and incremental reuse are separate decisions.
 
 | Stored generation | Readable | Semantic query compatibility | Incremental reuse |
 | --- | --- | --- | --- |
-| Valid v7 | Yes | Actual model, dimensions, and runtime must match | Full recipe must match |
+| Valid v8 | Yes | Actual model, dimensions, and runtime must match | Full recipe must match |
+| Valid v7 | Yes | Actual model, dimensions, and runtime must match | No, next reindex rebuilds |
 | Valid v6 | Explicit legacy decoder | Matching legacy ONNX identity can search it | No, next reindex rebuilds |
 | Unknown schema or malformed payload | Error with rebuild guidance | Unavailable | Reindex rebuilds |
 
-The v7 build recipe includes model identity, dimensions, backend, chunk size, overlap, BM25 parameters, tokenizer, and transformation versions.
+The build recipe includes model identity, dimensions, backend, chunk size, overlap, BM25 parameters, tokenizer, and transformation versions.
 Changed chunking or BM25 settings prevent reuse but do not invalidate the loaded vectors by themselves.
 BM25 queries use the parameters persisted in the loaded artifact.
 A mismatched embedding backend cannot query those vectors safely.
 Semantic search rejects that mismatch and requests a reindex.
 
-Run `trace reindex` after upgrading from v6 or changing the build recipe.
+Run `trace reindex` after upgrading from an older schema or changing the build recipe.
 Use `--force` when every source must be extracted again.
 
 ## Errors and transport boundaries

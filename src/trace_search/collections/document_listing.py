@@ -6,7 +6,8 @@ from pathlib import Path
 
 from trace_search.config import Settings, get_settings
 from trace_search.extraction.corpus import iter_kb_files
-from trace_search.extraction.extractors import extract_title
+from trace_search.extraction.extractors import extract_content, extract_title
+from trace_search.extraction.frontmatter import split_frontmatter
 from trace_search.retrieval.search_types import SearchFilters
 
 
@@ -51,8 +52,8 @@ def _document_title(file_path: Path, ext: str) -> str:
         return file_path.stem
 
     try:
-        content = file_path.read_text(encoding="utf-8")
-        return extract_title(content, file_path)
+        frontmatter, body = split_frontmatter(extract_content(file_path))
+        return extract_title(body, file_path, fallback=frontmatter.title)
     except Exception:
         return file_path.stem
 

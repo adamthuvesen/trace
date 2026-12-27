@@ -12,8 +12,8 @@ from trace_search.indexing.index_metadata import INDEX_METADATA_VERSION
 from trace_search.indexing.wiki_indexer import WikiIndexer
 
 FIXTURE_KB = Path(__file__).parent / "fixtures" / "chunk_transform_kb"
-GOLDEN_VERSION = 7
-GOLDEN_FINGERPRINT = "aaa0cf84183160ecbd427391e5d51fc0fae5f05c777a2dd401bc0ec0f8f98568"
+GOLDEN_VERSION = 8
+GOLDEN_FINGERPRINT = "7cc60aa00b43cef2da0cf885225bcd337bb8237e58ad76e432a7d1358cba16b8"
 
 
 def _fingerprint(tmp_path: Path) -> str:
