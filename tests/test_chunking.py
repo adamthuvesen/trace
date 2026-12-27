@@ -4,7 +4,9 @@ from trace_search.config import settings
 from trace_search.extraction.chunking import (
     chunk_by_headings,
     chunk_by_paragraphs,
+    extract_breadcrumb,
 )
+from trace_search.extraction.fences import fenced_spans
 
 SAMPLE_MARKDOWN = """# Document Title
 
@@ -242,3 +244,32 @@ class TestDefaultChunkingParameters:
 
 if __name__ == "__main__":
     pytest.main([__file__, "-v"])
+
+
+@pytest.mark.parametrize("fence", ["```", "~~~", "````"])
+def test_comments_in_fenced_code_do_not_split_or_name_a_section(fence):
+    setup = f"# Setup\n\n{'step ' * 40}\n\n{fence}bash\n# install\nuv sync\n{fence}"
+    content = f"{setup}\n\n## Use\n\n" + "word " * 40
+    chunks = chunk_by_headings(content, 300, overlap_chars=0)
+    assert chunks[0] == setup
+    assert extract_breadcrumb(chunks[0], "Doc") == "Setup"
+    assert extract_breadcrumb(chunks[1], "Doc") == "Use"
+
+
+@pytest.mark.parametrize(
+    ("content", "expected"),
+    [
+        ("```\n# a\n```\n# b", ["```\n# a\n```"]),
+        ("tail\n```\n# b\n```sh\n# c\n```\n", ["```sh\n# c\n```"]),
+        ("````md\n```sh\n# a\n```\n````\n", ["````md\n```sh\n# a\n```\n````"]),
+        ("```sh\n# cut off", []),
+    ],
+)
+def test_fenced_spans_cover_only_closed_fences(content, expected):
+    assert [content[start:end] for start, end in fenced_spans(content)] == expected
+
+
+def test_split_text_does_not_end_with_a_window_of_repeated_overlap():
+    text = "".join(chr(0x4E00 + i) for i in range(190))
+    chunks = chunk_by_paragraphs(text, 100, overlap_chars=10)
+    assert chunks == [text[:100], text[90:]]

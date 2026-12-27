@@ -4,6 +4,10 @@ import re
 from dataclasses import dataclass
 
 from trace_search.config import get_settings
+from trace_search.extraction.fences import headings_outside_fences
+
+_SECTION_HEADING = re.compile(r"^#{1,3}\s", re.MULTILINE)
+_BREADCRUMB_HEADING = re.compile(r"^[ \t]*#{1,6}[ \t]+(\S.*)$", re.MULTILINE)
 
 
 @dataclass(frozen=True)
@@ -27,12 +31,10 @@ def _split_oversized_text(text: str, *, params: ChunkingParams) -> list[str]:
     if params.size(text) <= params.max_size:
         return [text]
 
-    step = (
-        params.max_size - params.overlap_size
-        if 0 < params.overlap_size < params.max_size
-        else params.max_size
-    )
-    return [text[start : start + params.max_size] for start in range(0, len(text), step)]
+    overlap = params.overlap_size if 0 < params.overlap_size < params.max_size else 0
+    # Stop before a window that would only repeat the previous window's overlap.
+    starts = range(0, len(text) - overlap, params.max_size - overlap)
+    return [text[start : start + params.max_size] for start in starts]
 
 
 def _prepend_overlap_if_fits(
@@ -177,7 +179,10 @@ def chunk_by_headings(
     params = _resolve_chunking_params(max_chunk_chars, overlap_chars)
 
     # Split on headings (keep the heading with content)
-    sections = re.split(r"(?=^#{1,3}\s)", content, flags=re.MULTILINE)
+    starts = [match.start() for match in headings_outside_fences(_SECTION_HEADING, content)]
+    sections = [
+        content[start:end] for start, end in zip([0, *starts], [*starts, len(content)], strict=True)
+    ]
     sections = [s.strip() for s in sections if s.strip()]
 
     chunks: list[str] = []
@@ -339,12 +344,9 @@ def create_contextual_chunk(title: str, folder: str, chunk: str, lead: str = "")
 
 def extract_breadcrumb(chunk: str, title: str) -> str:
     """Extract a readable heading breadcrumb from a chunk."""
-    headings = []
-    for line in chunk.splitlines():
-        stripped = line.strip()
-        match = re.match(r"^(#{1,6})\s+(.+)$", stripped)
-        if match:
-            headings.append(match.group(2).strip())
+    headings = [
+        match.group(1).strip() for match in headings_outside_fences(_BREADCRUMB_HEADING, chunk)
+    ]
     if headings:
         return " > ".join(headings[-3:])
     return title

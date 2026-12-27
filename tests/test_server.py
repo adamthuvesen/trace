@@ -130,6 +130,12 @@ class TestGetDocumentFormats:
         assert "Format fixture" in tools["get_document"]("intro.md")
         assert "intro.md" in tools["list_documents"]()
 
+    def test_list_documents_uses_the_frontmatter_title(self, tmp_path):
+        (tmp_path / "intro.md").write_text("---\n# a comment\ntitle: Real title\n---\nBody")
+        _, tools = build_multi_mcp("formats", {"documents": tmp_path})
+
+        assert "- **Real title**: `intro.md`" in tools["list_documents"]()
+
 
 class TestGetDocumentCodeFiles:
     @pytest.mark.parametrize("extension", CODE_EXTENSIONS)
@@ -146,6 +152,19 @@ class TestGetDocumentErrorEnvelope:
 
         with pytest.raises(ToolError, match="Unsupported"):
             tools["get_document"]("notes.psd")
+
+    def test_path_below_a_file_is_not_found_and_other_collections_are_tried(self, tmp_path):
+        (tmp_path / "a").mkdir()
+        (tmp_path / "a" / "x.md").write_text("file")
+        (tmp_path / "b" / "x.md").mkdir(parents=True)
+        (tmp_path / "b" / "x.md" / "y.md").write_text("nested")
+        _, tools = build_multi_mcp("env-test", {"a": tmp_path / "a", "b": tmp_path / "b"})
+
+        from fastmcp.exceptions import ToolError
+
+        assert "nested" in tools["get_document"]("x.md/y.md")
+        with pytest.raises(ToolError, match="Document not found"):
+            tools["get_document"]("x.md/y.md", "a")
 
     def test_multi_collection_response_includes_collection_tag(self, tmp_path):
         docs = tmp_path / "docs"

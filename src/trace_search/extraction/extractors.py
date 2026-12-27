@@ -5,8 +5,11 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from trace_search.extraction.fences import headings_outside_fences
+
 CODE_EXTENSIONS = frozenset({".sql", ".py", ".ts", ".tsx", ".yml", ".yaml"})
 SUPPORTED_EXTENSIONS = CODE_EXTENSIONS | {".md"}
+_TITLE_HEADING = re.compile(r"^#\s+(.+)$", re.MULTILINE)
 
 
 def extract_title(content: str, path: Path, fallback: str = "") -> str:
@@ -19,9 +22,9 @@ def extract_title(content: str, path: Path, fallback: str = "") -> str:
     if ext in CODE_EXTENSIONS:
         return path.name
     if ext == ".md":
-        match = re.search(r"^#\s+(.+)$", content, re.MULTILINE)
-        if match:
-            return match.group(1).strip()
+        headings = headings_outside_fences(_TITLE_HEADING, content)
+        if headings:
+            return headings[0].group(1).strip()
         return fallback or path.stem
     return path.stem
 
@@ -35,4 +38,5 @@ def extract_content(path: Path) -> str:
     ext = path.suffix.lower()
     if ext not in SUPPORTED_EXTENSIONS:
         raise ValueError(f"Unsupported file type: {ext}")
-    return path.read_text(encoding="utf-8")
+    # A byte order mark would hide the frontmatter or first heading behind it.
+    return path.read_text(encoding="utf-8-sig")

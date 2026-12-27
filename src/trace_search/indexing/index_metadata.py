@@ -17,8 +17,8 @@ from trace_search.extraction.corpus import iter_kb_files
 from trace_search.indexing.embeddings import EmbeddingBackend, OnnxBackend
 
 # v4: generation store (no Chroma). v5: frontmatter-aware chunks. v6: records
-# chunk settings.
-INDEX_METADATA_VERSION = 7
+# chunk settings. v8: fenced code no longer yields headings or titles.
+INDEX_METADATA_VERSION = 8
 TOKENIZER_VERSION = "english-snowball-v1"
 TRANSFORMATION_VERSION = "frontmatter-context-heading-v1"
 
@@ -253,9 +253,9 @@ class _StoredMetadata(BaseModel):
 
 
 def index_metadata_from_dict(raw: dict[str, Any]) -> IndexMetadata | None:
-    """Decode v6 explicitly and reject malformed persisted v7 data."""
+    """Decode v6 and v7 for reading and reject malformed persisted data."""
     version = raw.get("version")
-    if version not in (6, INDEX_METADATA_VERSION):
+    if version not in (6, 7, INDEX_METADATA_VERSION):
         return None
     if version == 6:
         raw = {

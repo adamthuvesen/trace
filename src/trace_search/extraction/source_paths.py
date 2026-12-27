@@ -97,7 +97,7 @@ def actual_path_spelling(path: Path, kb_path: Path) -> Path:
         candidate = current / part
         try:
             requested = candidate.lstat()
-        except FileNotFoundError:
+        except FileNotFoundError, NotADirectoryError:
             return path
         with os.scandir(current) as entries:
             children = list(entries)

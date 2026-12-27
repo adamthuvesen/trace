@@ -20,6 +20,11 @@ class TestExtractTitle:
     def test_markdown_no_heading_prefers_fallback(self):
         assert extract_title("No heading.", Path("a.md"), fallback="Front") == "Front"
 
+    def test_comment_in_fenced_code_is_not_the_title(self):
+        content = "Setup:\n\n```bash\n# install the tools\nuv sync\n```\n"
+        assert extract_title(content, Path("a.md"), fallback="Front") == "Front"
+        assert extract_title(f"{content}\n# Real\n", Path("a.md")) == "Real"
+
     @pytest.mark.parametrize("filename", CODE_FILES)
     def test_code_uses_filename_with_extension(self, filename: str):
         assert extract_title("# not a heading", Path(filename)) == filename
@@ -31,6 +36,11 @@ class TestExtractContent:
         path = tmp_path / filename
         path.write_text("Kommentar pa svenska: aoa\nSELECT 1;\n", encoding="utf-8")
         assert extract_content(path) == "Kommentar pa svenska: aoa\nSELECT 1;\n"
+
+    def test_byte_order_mark_does_not_hide_the_first_line(self, tmp_path: Path):
+        path = tmp_path / "doc.md"
+        path.write_text("# Title\n", encoding="utf-8-sig")
+        assert extract_title(extract_content(path), path) == "Title"
 
     def test_empty_file(self, tmp_path: Path):
         path = tmp_path / "test.py"
