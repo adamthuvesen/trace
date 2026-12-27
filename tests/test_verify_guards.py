@@ -62,7 +62,12 @@ def test_verify_reports_how_to_prepare_an_empty_model_cache(
 
 
 @pytest.mark.parametrize(
-    "layout", ("models--qdrant--all-MiniLM-L6-v2-onnx", "fast-all-MiniLM-L6-v2")
+    "layout",
+    (
+        "models--Qdrant--all-MiniLM-L6-v2-onnx",
+        "models--qdrant--all-MiniLM-L6-v2-onnx",
+        "fast-all-MiniLM-L6-v2",
+    ),
 )
 def test_verify_copies_the_application_xdg_model_cache(
     verify: ModuleType, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, layout: str
