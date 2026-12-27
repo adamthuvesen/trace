@@ -15,7 +15,12 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-MODEL_CACHE_DIRS = ("models--qdrant--all-MiniLM-L6-v2-onnx", "fast-all-MiniLM-L6-v2")
+# fastembed 0.10 writes the Qdrant spelling and still reads the older lowercase one.
+MODEL_CACHE_DIRS = (
+    "models--Qdrant--all-MiniLM-L6-v2-onnx",
+    "models--qdrant--all-MiniLM-L6-v2-onnx",
+    "fast-all-MiniLM-L6-v2",
+)
 TOOLS = {
     "search",
     "semantic_search",
