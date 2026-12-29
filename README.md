@@ -1,153 +1,68 @@
 # Trace
 
-![License](https://img.shields.io/github/license/adamthuvesen/trace) ![Python](https://img.shields.io/badge/python-3.13%2B-blue)
+![License](https://img.shields.io/github/license/adamthuvesen/trace) ![Python](https://img.shields.io/badge/python-3.14%2B-blue)
 
-Trace searches a local folder through a CLI or MCP server.
-It returns ranked passages, source paths, and suggested document fetches.
-Use it when an agent or a person needs evidence from files on disk.
+Trace searches local files from the command line or through a Model Context Protocol (MCP) server.
+An agent can find the passage that answers a question, open the source file to check the surrounding context, and cite the path in its answer.
+Only the passages and files the agent requests need to enter its context.
 
-Retrieval runs locally with ONNX embeddings.
-Initial setup can download dependencies and models.
-See [model prerequisites](docs/development.md#models-and-network-prerequisites) before disconnected use.
+The same search handles an exact configuration key and a question phrased differently from the docs.
+Trace starts with BM25 keyword search and brings in semantic matches when the words alone leave the answer unclear.
 
-## Install and search
+## Try it on the sample documents
 
-Trace needs Python 3.13+ and `uv`.
-This example searches the committed fixture with a scratch index.
+From a fresh checkout, use Python 3.14+ and `uv` to search the bundled knowledge base.
+This example keeps the index in a temporary directory. The first run may download dependencies and the embedding model.
 
 ```bash
 uv sync --locked
-KB_PATH=tests/fixtures/eval_kb INDEX_PATH="$(mktemp -d)" \
+(
+  export KB_PATH=tests/fixtures/eval_kb
+  export INDEX_PATH="$(mktemp -d)"
   uv run --locked trace search "BM25 ranking" --top-k 2
+  uv run --locked trace get-document glossary/bm25.md
+)
 ```
 
-The response includes the selected strategy, ranked document snippets, paths, and `get_document` follow-ups.
-The default `search` uses BM25 when its leading document clearly wins.
-Otherwise it combines BM25 and semantic rankings per document.
-See [retrieval modes](docs/retrieval-modes.md) for the exact routing and ranking behavior.
+The search reports **hybrid** because BM25 matched only one document.
+It ranks [the BM25 glossary entry](tests/fixtures/eval_kb/glossary/bm25.md) first and [the reranking note](tests/fixtures/eval_kb/features/reranking.md) second.
+The last command opens the first result so you can check how term frequency and document length affect the score.
 
-Supported formats are Markdown and, as plain text, SQL, Python, YAML, and TypeScript.
+## Use Trace with an agent
 
-## CLI
+Configure your MCP client to launch `uv run --locked trace serve` over stdio from the checkout.
+Set `KB_PATH` to the absolute path of the folder you want the agent to read.
+The [MCP setup guide](docs/usage.md#mcp) includes Claude Code and loopback HTTP examples.
 
-Use `uv run trace ...` in this checkout, or `trace ...` after package installation.
-With no subcommand, `trace` starts the MCP server.
+- **Find evidence.** Call `search` with the question. Each result includes a path, matching passages, and a suggested follow-up.
+- **Check the source.** For the sample query, call `get_document(path="glossary/bm25.md", collection="eval_kb")`. This reads the current file, which can be newer than the indexed passage.
+- **Refresh after edits.** Use `doctor` to check for stale files and `reindex` to update the index. Searches in progress keep their original view while the new index is built.
 
-```bash
-KB_PATH=/path/to/docs uv run --locked trace search "sample query"
-KB_PATH=/path/to/docs uv run --locked trace doctor
-KB_PATH=/path/to/docs uv run --locked trace reindex
-KB_PATH=/path/to/docs uv run --locked trace serve
-```
+## How Trace ranks a query
 
-| Command | Behavior |
-| --- | --- |
-| `search "query"` | Adaptive BM25 and semantic retrieval |
-| `semantic-search "query"` | Vector similarity with lexical ranking evidence |
-| `keyword-search "term"` | Direct BM25 retrieval |
-| `hybrid-search "query"` | BM25 and semantic fusion per document |
-| `get-document path/to/doc.md` | Read a current source document |
-| `list-documents` | Scan visible current files |
-| `index-stats` | Show index status |
-| `doctor "sample query"` | Diagnose configuration, visibility, and existing indexes |
-| `reindex` | Incremental update, or complete rebuild with `--force` |
-| `serve` | MCP over stdio, or HTTP with `--transport http` |
+Trace splits documents into passages and applies scope filters before ranking.
+The default `search` decides whether to combine two rankings for each collection.
 
-Search commands accept `--top-k`.
-`keyword-search` uses `--max-results`.
-Search commands and `list-documents` accept repeated `--path-prefix`, comma-separated `--extensions`, and ISO 8601 `--since`.
-Filters combine with AND.
-`list-documents` also accepts `--folder` and `--limit`.
+1. **Score the words.** BM25 scores passages by term frequency and length. A file gets its best passage score plus a diminishing bonus for supporting matches. Titles, aliases, headings, and paths also contribute.
+2. **Check the lead.** If the top file scores at least 1.3 times the runner-up, Trace uses the keyword ranking alone. A close race or a single match triggers hybrid search. An exact identifier with no meaningful match can return no results.
+3. **Combine the rankings.** Semantic search finds passages by vector similarity and uses lexical evidence to refine the candidates. Weighted reciprocal rank fusion gives each file one contribution per list, weighted 60% for BM25 and 40% for semantic search. A file near the top of both lists gets credit from both.
 
-For named collections, replace `KB_PATH` with `KB_COLLECTIONS`.
-Use `--collection` to select one collection.
+Use `keyword-search`, `semantic-search`, or `hybrid-search` to run a specific mode directly.
+The [retrieval guide](docs/retrieval-modes.md) covers candidate limits and when Trace withholds a low-confidence result.
 
-```bash
-KB_COLLECTIONS="docs:/path/to/docs,team:/path/to/team" \
-  uv run --locked trace search "sample query" --collection docs
-```
+## What runs locally
 
-Failures return a nonzero exit status.
-CLI errors appear on stderr.
-MCP failures use the tool error flag.
-A search with no matches is a successful empty result.
+Trace builds the index and computes embeddings on your machine using ONNX.
+An MCP client receives the text it requests, so choose the folders you expose to it carefully.
 
-## MCP
+- **Sources.** Trace reads Markdown and treats SQL, Python, YAML, and TypeScript as plain text. A root `.traceignore` can exclude files with gitignore patterns.
+- **Scope.** Use `KB_PATH` for one folder or `KB_COLLECTIONS` for named collections. Narrow a search by path prefix, extension, or modification time.
+- **Models.** The default is `all-MiniLM-L6-v2` (384 dimensions). Set `EMBEDDING_MODEL=BAAI/bge-base-en-v1.5` for 768 dimensions. For offline use, [prepare the model cache](docs/development.md#models-and-network-prerequisites) first. A saved index alone cannot embed a new query.
 
-The default transport is stdio.
-The server exposes `search`, `semantic_search`, `keyword_search`, `search_hybrid`, `get_document`, `list_documents`, `index_stats`, `doctor`, and `reindex`.
-Search and listing tools accept the same scope filters as the CLI.
-Multi-collection tools also accept `collection`.
+## Documentation
 
-For Claude Code:
-
-```bash
-claude mcp add trace --transport stdio \
-  --env KB_PATH=/path/to/docs \
-  -- uv run --directory /path/to/trace trace serve
-```
-
-For one shared loopback server:
-
-```bash
-KB_PATH=/path/to/docs uv run --locked trace serve \
-  --transport http --host 127.0.0.1 --port 7421
-```
-
-Clients connect to `http://127.0.0.1:7421/mcp`.
-The server is stateless and unauthenticated.
-It restricts the listener to loopback and protects requests through host and origin checks.
-The [development guide](docs/development.md#mcp-inspector) documents the FastMCP inspector factory.
-
-## Configuration and indexes
-
-| Variable | Default | Purpose |
-| --- | --- | --- |
-| `KB_PATH` | unset | One knowledge base |
-| `KB_COLLECTIONS` | unset | Comma-separated `name:path` collections |
-| `INDEX_PATH` | KB-local `.mcp-search/indexes/` | Index storage root |
-| `EMBEDDING_MODEL` | `all-MiniLM-L6-v2` | Default model, or `BAAI/bge-base-en-v1.5` |
-| `TRACE_MODEL_CACHE` | XDG cache or `~/.cache/trace/models` | Durable model storage |
-| `LOG_LEVEL` | `INFO` | Python logging level |
-
-`KB_PATH` and `KB_COLLECTIONS` are mutually exclusive.
-Invalid paths, duplicate collection names, and invalid settings fail during configuration.
-In multi-collection mode, `INDEX_PATH` contains one directory per collection.
-
-Frontmatter `title`, `aliases`, and `summary` contribute to retrieval.
-Other YAML keys stay outside ranking text.
-`status: superseded` and `status: deprecated` demote replaced pages.
-A KB-root `.traceignore` supports gitignore patterns and negation.
-Trace also skips hidden paths and configured excluded directories within the KB.
-
-Reindexing publishes a complete immutable generation and swaps `CURRENT` atomically.
-Running readers notice the generation on a later request.
-Searches retain one generation per collection through ranking and neighbor lookup.
-`get-document` reads the current source file, so it can contain newer text.
-See [index compatibility](docs/architecture.md#index-compatibility) for schema migration and build recipe rules.
-
-## Development and evaluation
-
-[AGENTS.md](AGENTS.md) lists the development commands and the checks they enforce.
-`just eval` and `just stress` check the public fixture against committed quality baselines.
-The fixtures test retrieval behavior on a small corpus. They do not establish corpus-scale performance.
-
-Read [development](docs/development.md) for commands and check coverage.
-Read [evaluation](docs/evaluation.md) for metrics, manifests, baseline migration, and private query sets.
-Read [architecture](docs/architecture.md) for module ownership and compatibility boundaries.
-
-## Historical benchmark results
-
-These results come from committed reports dated 2026-06-13.
-They describe those historical runs, including their original timing protocol.
-Current fixture gates use separately recorded baselines.
-
-| Mode and source | Top-1 | Top-5 | MRR | p50 ms | p95 ms |
-| --- | ---: | ---: | ---: | ---: | ---: |
-| [bm25](docs/benchmarks/eval_bm25.json) | 88.2% | 94.1% | 0.912 | 0.16 | 2.64 |
-| [semantic](docs/benchmarks/eval_semantic.json) | 88.2% | 100.0% | 0.941 | 6.71 | 7.14 |
-| [hybrid](docs/benchmarks/eval_hybrid.json) | 88.2% | 100.0% | 0.941 | 7.10 | 10.87 |
-| [adaptive](docs/benchmarks/eval_adaptive.json) | 88.2% | 100.0% | 0.941 | 7.20 | 10.56 |
-
-[Benchmark notes](docs/benchmarks/README.md) explain the historical artifacts.
-The [2026-09-29 investigation](docs/benchmarks/2026-09-29-trace-overhaul.md) covers later experiments and their limits.
+- [CLI and MCP reference](docs/usage.md) lists commands, client setup, filters, and environment variables.
+- [Retrieval modes](docs/retrieval-modes.md) explains routing, ranking evidence, and multi-collection results.
+- [Architecture](docs/architecture.md) follows a source file through indexing, publication, and retrieval.
+- [Development](docs/development.md) covers installation, model preparation, and verification commands.
+- [Evaluation](docs/evaluation.md) explains the fixture baselines and how to interpret [historical benchmarks](docs/benchmarks/README.md).
