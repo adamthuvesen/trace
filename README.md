@@ -3,11 +3,10 @@
 ![License](https://img.shields.io/github/license/adamthuvesen/trace) ![Python](https://img.shields.io/badge/python-3.14%2B-blue)
 
 Trace searches local files from the command line or through a Model Context Protocol (MCP) server.
-An agent can find the passage that answers a question, open the source file to check the surrounding context, and cite the path in its answer.
-Only the passages and files the agent requests need to enter its context.
+Agents can find relevant passages, check the surrounding text, and cite the source without loading entire folders into context.
 
-The same search handles an exact configuration key and a question phrased differently from the docs.
-Trace starts with BM25 keyword search and brings in semantic matches when the words alone leave the answer unclear.
+Trace starts with BM25 keyword search for exact terms like configuration keys.
+When no file clearly leads, it can add semantic matches to find passages that use different wording.
 
 ## Try it on the sample documents
 
