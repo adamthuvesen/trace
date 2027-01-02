@@ -19,6 +19,7 @@ jobs:
             python: "3.14"
           - os: macos-latest
             python: "3.14"
+    timeout-minutes: 3
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
@@ -34,7 +35,7 @@ jobs:
 
   integration:
     name: Model, package, and retrieval verification
-    needs: check
+    timeout-minutes: 3
     runs-on: ubuntu-latest
     env:
       TRACE_MODEL_CACHE: ${{ github.workspace }}/.trace-model-cache
