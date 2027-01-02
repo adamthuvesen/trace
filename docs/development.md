@@ -29,13 +29,15 @@ The type check covers `src/trace_search` and `tools`.
 | `just battle` | Comparative gates for all standard battle KBs and modes | Committed public fixtures |
 | `just battle-challenge` | Comparative gates for the separate challenge populations | Committed public fixtures |
 | `just package` | Fresh wheel environment, public imports, typing marker, CLI, stdio MCP, external type consumers | Package fixture checks do not measure retrieval quality |
-| `just integration` | Slow model tests, real stdio and HTTP transport tests, package verification, both fixture gates, both comparative battle gates | Requires model preparation |
+| `just retrieval` | Slow model tests, real stdio and HTTP transport tests, both fixture gates and both comparative battle gates | Requires model preparation |
+| `just integration` | `retrieval` and `package` | Requires model preparation |
 | `just slow` | `check` followed by `integration` | Runs on the current host and interpreter |
 | `just verify` | Drives the real CLI, MCP server, and wheel (`verify-trace` skill) | Needs the cached embedding model |
 
 CI uses these recipes in [.github/workflows/ci.yml](../.github/workflows/ci.yml).
 Its fast-check matrix configures Ubuntu with Python 3.14 and macOS with Python 3.14.
-The model, package, and retrieval job configures Ubuntu with Python 3.14.
+The Ubuntu Python 3.14 integration job runs `just retrieval`, then `verify all` and its negative control.
+The package drive runs the same `tools.verify_package` as `just package` alongside the CLI and MCP drives.
 A successful local run verifies its local environment.
 CI matrix coverage requires successful runs of those jobs.
 
