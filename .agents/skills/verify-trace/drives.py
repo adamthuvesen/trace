@@ -364,6 +364,10 @@ async def drive_mcp(ctx: Context) -> str:
 
 
 async def drive_package(ctx: Context) -> str:
+    # Reuse setup-uv's downloads, but install the wheel in a fresh environment.
+    cache = os.environ.get("UV_CACHE_DIR")
+    if cache and Path(cache).is_absolute():
+        ctx.env["UV_CACHE_DIR"] = cache
     result = ctx.run([sys.executable, "-m", "tools.verify_package"], cwd=ctx.root, timeout=180)
     expect(
         result.returncode == 0 and "Package verification passed" in result.stdout,

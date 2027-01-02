@@ -128,7 +128,7 @@ Repo-relative citations identify the checks behind the root guide and are not an
 | Chunk text or metadata changes bump `INDEX_METADATA_VERSION` | `tests/test_chunk_transform_golden.py::test_chunk_transform_changes_bump_index_metadata_version` |
 | MCP output text stays stable | `tests/test_mcp_output_golden.py::test_mcp_output_matches_golden` |
 | MCP tool names stay stable | `tests/test_transports.py::test_fastmcp_inspector_loads_noarg_factory` |
-| Unregistered pytest markers fail; `transport` tests run only in `just integration` | `pyproject.toml::strict_markers`, `justfile::integration` |
+| Unregistered pytest markers fail. `just retrieval` runs the `transport` tests as part of integration. | `pyproject.toml::strict_markers`, `justfile::retrieval` |
 | `KB_COLLECTIONS` format stays stable | `tests/test_multi_collection.py::TestKBCollectionsParsing` |
 | Filesystem ownership and failed publication keep the last complete index | `tests/test_runtime_boundaries.py::test_unreadable_visible_subtree_aborts_build_and_retry_retains_documents`, `tests/test_runtime_boundaries.py::test_writer_lock_cannot_truncate_linked_source` |
 | Committed benchmark artifacts hold no local home paths | `tests/test_eval_contracts.py::test_committed_benchmark_artifacts_contain_no_absolute_home_paths`, `tests/test_eval_contracts.py::test_home_path_scan_finds_a_planted_leak` |

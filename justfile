@@ -45,14 +45,16 @@ battle:
 battle-challenge:
     uv run --locked python -m tools.eval.battle_royale --suite tests/fixtures/eval_battle_royale_challenge.yaml --output-dir tools/eval/results/runs/battle --label verification-challenge --detail-reports --baseline-dir tools/eval/baselines/battle-challenge --quality-only
 
-# Run model, package, and evaluation checks. Model preparation may require a download.
-integration:
+# Exercise real transports, models, and all retrieval gates. Models may need a download.
+retrieval:
     uv run --locked python -m pytest -m "slow or transport" -q
-    just package
     just eval
     just stress
     just battle
     just battle-challenge
+
+# CI runs the same package check inside the isolated verify all drive.
+integration: retrieval package
 
 # Run all locally reproducible checks, using the same recipes as CI.
 slow: check
